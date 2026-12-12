@@ -251,7 +251,7 @@ body.keyboard-active .app{bottom:env(safe-area-inset-bottom,0px);padding-bottom:
 <div class="card"><div class="ey">Total Spent Today</div><div class="total"><small>₱</small><span id="total">0</span></div><div class="total-fx" dir="ltr"><output id="totalIqd" aria-label="Today’s total in Iraqi dinars">0</output><output id="usd" aria-label="Today’s total in US dollars">0.00</output></div><div id="rate" class="rate">Loading exchange rate…</div><div class="stats"><div class="stat"><span>Transactions</span><b id="count">0</b></div><div class="stat"><span>Remaining budget</span><b id="remain">Not set</b></div></div></div>
 <form id="form" class="card">
 <div class="amount-label-row" dir="ltr">
-  <div><output id="amountIqdPreview" for="amount" aria-label="Iraqi dinar equivalent">0</output></div>
+  <div><output id="amountIqdPreview" for="amount" aria-label="Iraqi dinar equivalent">0</output><div id="iqdRateStatus" class="smallusd" hidden>Last saved IQD rate</div></div>
   <div class="usd-quote"><output id="amountUsdPreview" for="amount" aria-label="US dollar equivalent">0.00</output></div>
 </div>
 <div class="field"><i>₱</i><input id="amount" aria-label="Amount in Philippine pesos" inputmode="decimal" autocomplete="off" placeholder="0"></div>
@@ -302,8 +302,8 @@ body.keyboard-active .app{bottom:env(safe-area-inset-bottom,0px);padding-bottom:
 </div>
 <script>
 (()=>{'use strict';
-const API='/api/expenses',KEY='mxs.sync.key',CACHE='mxs.cloud.cache.v2',PENDING='mxs.pending.v2',SET='mxs.settings.v1',RATE='mxs.rate.v1';
-let tx=read(CACHE,[]),pending=read(PENDING,[]),settings=read(SET,{budget:0}),rc=read(RATE,null),rate=validSavedUsd(rc)?rc.rate:null,period='daily',selected=null,deleted=null,toastTimer=null,lastDay=dayKey(),isDeletingAll=false,syncInFlight=null,editExpenseId=null,editOriginal=null,isSavingEdit=false,cloudKeyInvalid=false;
+const API='/api/expenses',KEY='mxs.sync.key',CACHE='mxs.cloud.cache.v2',PENDING='mxs.pending.v2',DRAFT='mxs.draft.v1.',SET='mxs.settings.v1',RATE='mxs.rate.v1';
+let tx=read(CACHE,[]),pending=read(PENDING,[]),settings=read(SET,{budget:0}),rc=read(RATE,null),rate=validSavedUsd(rc)?rc.rate:null,period='daily',selected=null,deleted=null,toastTimer=null,lastDay=dayKey(),isDeletingAll=false,syncInFlight=null,editExpenseId=null,editServerId=null,editOriginal=null,isSavingEdit=false,cloudKeyInvalid=false;
 const $=id=>document.getElementById(id),money=n=>(Number(n)||0).toLocaleString('en-PH',{maximumFractionDigits:2}),dol=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 function read(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}}function write(k,v){localStorage.setItem(k,JSON.stringify(v))}function dayKey(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function fromKey(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)}function fd(k,o={day:'numeric',month:'long',year:'numeric'}){return fromKey(k).toLocaleDateString('en-PH',o)}function dn(k){return fromKey(k).toLocaleDateString('en-PH',{weekday:'long'})}function tm(v){return new Date(v).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})}function sum(a){return a.reduce((s,x)=>s+(Number(x.amount)||0),0)}function parseAmount(value){
  const ascii=String(value).trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632))
@@ -313,6 +313,7 @@ function read(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}c
  return Number.isSafeInteger(Math.round(number*100))?number:NaN;
 }
 const MARKET_URL='https://mxdollar.pages.dev/api/market';
+const MARKET_UPSTREAM='https://mxmoney.pages.dev/api/iqd';
 const IQD_KEY='mxs.fx.mxdollar.sell100.v1';
 const MINUTE=60000;
 const iqdFormat=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
@@ -328,6 +329,9 @@ function validMarket(quote){
  const time=Date.parse(quote?.publishedAt);
  return Number.isFinite(quote?.sell100)&&quote.sell100>=80000&&quote.sell100<=350000&&
    Number.isFinite(time)&&time<=Date.now()+10*60000;
+}
+function marketIsStale(){
+ return Boolean(market&&(market.stale||Date.now()-Date.parse(market.publishedAt)>36*60*MINUTE));
 }
 function usdAmount(pesos){
  if(!Number.isFinite(pesos)||(pesos!==0&&rate===null))return null;
@@ -351,7 +355,9 @@ function previewAmount(){
  const usdOut=$('amountUsdPreview'),iqdOut=$('amountIqdPreview');
  usdOut.textContent=usd===null?'—':dol(usd);
  iqdOut.textContent=iqdFromUsd(usd);
- iqdOut.title=market?'MX Dollar · Kifah sell · '+iqdFormat.format(market.sell100)+' IQD / 100 USD · '+baghdadTime.format(new Date(market.publishedAt))+' Baghdad':'MX Dollar · Kifah sell';
+ const stale=marketIsStale();
+ iqdOut.title=market?'MX Dollar · Kifah sell · '+iqdFormat.format(market.sell100)+' IQD / 100 USD · '+baghdadTime.format(new Date(market.publishedAt))+' Baghdad'+(stale?' · Last saved rate':''):'IQD rate unavailable';
+ $('iqdRateStatus').hidden=!stale;
  usdOut.title=usdKnown?'1 PHP ≈ '+rate+' USD'+(rc.date?' · '+rc.date:''):'USD rate unavailable';
 }
 function authKey(){return localStorage.getItem(KEY)||''}function save(){write(CACHE,tx);write(PENDING,pending)}
@@ -359,16 +365,40 @@ function reloadLedger(){
  tx=read(CACHE,[]);pending=read(PENDING,[]);
  if(!Array.isArray(tx)||!Array.isArray(pending))throw new Error('Unreadable expense storage');
 }
+function savedDrafts(){
+ const drafts=[];
+ for(let index=0;index<localStorage.length;index++){
+  const key=localStorage.key(index);
+  if(!key?.startsWith(DRAFT))continue;
+  const draft=read(key,null);
+  if(draft?.client_id&&key===DRAFT+draft.client_id)drafts.push(draft);
+ }
+ return drafts;
+}
+function queuedRows(){
+ const known=new Set([...pending,...tx].map(item=>item.client_id));
+ return pending.concat(savedDrafts().filter(item=>!known.has(item.client_id)));
+}
+function absorbDrafts(){
+ const drafts=savedDrafts();
+ if(!drafts.length)return;
+ const known=new Set([...pending,...tx].map(item=>item.client_id));
+ const next=pending.concat(drafts.filter(item=>!known.has(item.client_id)));
+ if(next.length!==pending.length)write(PENDING,next);
+ pending=next;
+ for(const item of drafts)localStorage.removeItem(DRAFT+item.client_id);
+}
 let ledgerTail=Promise.resolve();
 function withLedger(task){
- const run=async()=>{reloadLedger();return task()};
+ const run=async()=>{reloadLedger();absorbDrafts();return task()};
  if(navigator.locks)return navigator.locks.request('mxpeso-expense-ledger',run);
  const result=ledgerTail.then(run);ledgerTail=result.catch(()=>{});return result;
 }
 function ledgerRows(){
- const byClient=new Map(pending.map(item=>[item.client_id,item]));
- return tx.filter(item=>!item.client_id||!byClient.has(item.client_id)).concat(
-  pending.filter(item=>!item.cancelled).map(item=>({...item,id:'p-'+item.client_id,pending:true})));
+ const queued=queuedRows(),clients=new Set(queued.map(item=>item.client_id));
+ const ids=new Set(queued.map(item=>item.confirmedId));
+ return tx.filter(item=>!clients.has(item.client_id)&&!ids.has(item.id)).concat(
+  queued.filter(item=>!item.cancelled).map(item=>({...item,id:'p-'+item.client_id,pending:true})));
 }
 function remember(row){
  tx=tx.filter(item=>item.id!==row.id&&(!row.client_id||item.client_id!==row.client_id));
@@ -443,6 +473,15 @@ function normalized(rows){
 
 const valuesOf=row=>({amount:Number(row.amount),description:row.description});
 const sameValues=(first,second)=>!!first&&!!second&&Number(first.amount)===Number(second.amount)&&first.description===second.description;
+const needsReview=item=>Boolean(item.conflict||item.syncError);
+const matchesCloudRow=(item,row)=>Boolean(row&&(
+ (item.confirmedId&&row.id===item.confirmedId)||(row.client_id&&row.client_id===item.client_id)
+));
+function queueCloudChange(row){
+ const item={...row,client_id:row.client_id||crypto.randomUUID(),confirmedId:row.id,base:valuesOf(row),attempted:true,edited:true};
+ pending.push(item);
+ return item;
+}
 async function deliver(item){
  // Keep the original attempted values even if the offline form changes later.
  if(!Object.hasOwn(item,'base')){
@@ -451,8 +490,9 @@ async function deliver(item){
  item.attempted=true;write(PENDING,pending);
  if(item.cancelled){
   const condition=item.base?{expected:item.base}:{onlyIfAbsent:true};
-  await api('DELETE',condition,'?client_id='+encodeURIComponent(item.client_id));
-  tx=tx.filter(row=>row.client_id!==item.client_id);
+  const query=item.confirmedId?'?id='+item.confirmedId:'?client_id='+encodeURIComponent(item.client_id);
+  await api('DELETE',condition,query);
+  tx=tx.filter(row=>!matchesCloudRow(item,row));
   return;
  }
  let result;
@@ -474,30 +514,45 @@ async function deliver(item){
 }
 async function syncPending(){
  for(const item of [...pending]){
-  if(item.conflict)continue;
+  if(needsReview(item))continue;
   try{
    await deliver(item);
    pending=pending.filter(row=>row.client_id!==item.client_id);
   }catch(err){
-   if(!(err.code===409&&err.current?.client_id===item.client_id)&&!err.deletedRemotely)throw err;
-   const current=err.current?normalized([err.current])[0]:null;
-   if(current)remember(current);
-   item.conflict={current};
+   if([400,413,422].includes(err.code)){
+    item.syncError=err.message;
+   }else{
+    const current=err.current?normalized([err.current])[0]:null;
+    if(!(err.code===409&&matchesCloudRow(item,current))&&!err.deletedRemotely)throw err;
+    if(current)remember(current);
+    item.conflict={current};
+   }
   }
   save();
  }
 }
 function renderReview(){
  const section=$('syncReview'),list=$('reviewRows');
- const conflicts=pending.filter(item=>item.conflict);
- section.hidden=!conflicts.length;
+ const review=pending.filter(needsReview);
+ section.hidden=!review.length;
  list.replaceChildren();
- for(const item of conflicts){
-  const current=item.conflict.current,entry=document.createElement('div');
+ for(const item of review){
+  const entry=document.createElement('div');
   const line=text=>{const p=document.createElement('p');p.textContent=text;entry.append(p)};
   entry.className='review-item';
-  line(fd(item.local_date)+' · '+tm(item.created_at));
+  line(fd(expenseDay(item))+' · '+tm(item.created_at));
   line('On this device: '+(item.cancelled?'Delete ':'')+'₱'+money(item.amount)+' — '+item.description);
+  list.append(entry);
+  if(item.syncError){
+   line('Cloud rejected this change: '+item.syncError);
+   const button=document.createElement('button');
+   button.type='button';button.className='mini';
+   button.textContent=item.cancelled?'Cancel pending deletion':'Edit expense';
+   button.onclick=()=>item.cancelled?cancelPendingDeletion(item.client_id):edit('p-'+item.client_id);
+   entry.append(button);
+   continue;
+  }
+  const current=item.conflict.current;
   line(current?'In cloud: ₱'+money(current.amount)+' — '+current.description:'In cloud: deleted');
   const actions=document.createElement('div');actions.className='setline';entry.append(actions);
   const snapshot=JSON.stringify([item.amount,item.description,!!item.cancelled,current]);
@@ -507,8 +562,18 @@ function renderReview(){
    button.onclick=()=>resolveChange(item.client_id,snapshot,choice);
    actions.append(button);
   }
-  list.append(entry);
  }
+}
+async function cancelPendingDeletion(clientId){
+ try{
+  await withLedger(()=>{
+   const item=pending.find(row=>row.client_id===clientId);
+   if(!item?.cancelled||!item.syncError)return;
+   item.cancelled=false;delete item.syncError;
+   write(PENDING,pending);
+  });
+  renderAll();void syncAll();
+ }catch{toast('Could not restore this expense. Try again.',false)}
 }
 async function resolveChange(clientId,snapshot,choice){
  try{
@@ -518,11 +583,11 @@ async function resolveChange(clientId,snapshot,choice){
    const current=item.conflict.current;
    if(snapshot!==JSON.stringify([item.amount,item.description,!!item.cancelled,current]))throw new Error('Changed again');
    if(choice==='cloud'){
-    tx=tx.filter(row=>row.client_id!==clientId);
+    tx=tx.filter(row=>!matchesCloudRow(item,row));
     if(current)remember(current);
     pending=pending.filter(row=>row!==item);
    }else{
-    item.base=current?valuesOf(current):null;
+    item.base=current?valuesOf(current):valuesOf(item);
     item.confirmedId=current?.id;
     item.edited=true;delete item.conflict;
    }
@@ -534,6 +599,7 @@ async function resolveChange(clientId,snapshot,choice){
 async function syncAll(showToast=false){
  if(isDeletingAll)return;
  if(syncInFlight)return syncInFlight;
+ let completed=false;
  syncInFlight=withLedger(async()=>{
   if(!authKey()||cloudKeyInvalid){setStatus('bad','Cloud disconnected • saved on this device');if(showToast)showCloudConnection();return}
   setStatus('','Syncing with cloud…');
@@ -549,33 +615,42 @@ async function syncAll(showToast=false){
   }while(before);
   tx=rows.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
   const byClient=new Map(rows.filter(row=>row.client_id).map(row=>[row.client_id,row]));
+  const byId=new Map(rows.map(row=>[row.id,row]));
   for(const item of pending){
-   if(item.conflict)item.conflict.current=byClient.get(item.client_id)||null;
+   if(item.conflict)item.conflict.current=byClient.get(item.client_id)||byId.get(item.confirmedId)||null;
   }
   pending=pending.filter(item=>!(item.cancelled&&item.conflict&&!item.conflict.current));
   save();cloudKeyInvalid=false;
-  const count=pending.filter(item=>item.conflict).length;
+  completed=true;
+  const count=pending.filter(needsReview).length;
   setStatus(count?'bad':'ok',count?count+' to review in Settings':'Cloud synced • '+tx.length+(tx.length===1?' saved expense':' saved expenses'));
   if(showToast)toast(count?'Review changes in Settings':'Cloud sync complete',false);
  }).catch(e=>{
   if(e.code===401)cloudKeyInvalid=true;
-  setStatus('bad',e.code===401?'Cloud key needs reconnection':pending.length?'Saved on this device • pending sync':'Cloud unavailable — showing saved data');
+  setStatus('bad',e.code===401?'Cloud key needs reconnection':queuedRows().length?'Saved on this device • pending sync':'Cloud unavailable — showing saved data');
   if(showToast){if(e.code===401)showCloudConnection();else toast('Sync incomplete — try again',false)}
- }).finally(()=>{syncInFlight=null;renderAll()});
+ }).finally(()=>{
+  syncInFlight=null;renderAll();
+  if(completed&&savedDrafts().length)void syncAll();
+ });
  return syncInFlight;
 }
-function todayCombined(){return ledgerRows().filter(x=>x.local_date===dayKey()).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
+function expenseDay(row){
+ const date=new Date(row.created_at);
+ return Number.isFinite(date.getTime())?dayKey(date):row.local_date;
+}
+function todayCombined(){const today=dayKey();return ledgerRows().filter(x=>expenseDay(x)===today).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
 function today(){const k=dayKey(),list=todayCombined(),total=sum(list),b=Number(settings.budget)||0;$('dateText').textContent=fd(k);$('dayText').textContent=dn(k);$('total').textContent=money(total);const usd=usdAmount(total);$('totalIqd').textContent=iqdFromUsd(usd);$('usd').textContent=usd===null?'—':dol(usd);$('count').textContent=list.length;$('items').textContent=`${list.length} ${list.length===1?'item':'items'}`;$('remain').textContent=b?`₱${money(Math.max(0,b-total))}`:'Not set';$('todayList').innerHTML=list.length?list.map(x=>`<div class="row"><div class="bubble">₱</div><div><div class="desc">${esc(x.description)}</div><div class="time">${tm(x.created_at)} ${x.pending?'<span class="pending">• pending sync</span>':''}</div></div><div class="amt">₱${money(x.amount)}${expenseEquivalents(x.amount)}</div><div class="actions"><button type="button" class="action-btn edit-btn" data-edit="${esc(x.id)}" aria-label="Edit expense" title="Edit expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4L16.5 3.5Z"/></svg></button><button type="button" class="action-btn delete-btn" data-del="${esc(x.id)}" aria-label="Delete expense" title="Delete expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M5 6l1 14h12l1-14"/><path d="M10 10v6"/><path d="M14 10v6"/></svg></button></div></div>`).join(''):'<div class="empty"><b>No expenses yet</b></div>'}
-function weekKey(k){const d=fromKey(k),n=(d.getDay()+6)%7;d.setDate(d.getDate()-n);return dayKey(d)}function groupFor(p){const g={};for(const x of ledgerRows()){const k=p==='daily'?x.local_date:p==='weekly'?weekKey(x.local_date):p==='monthly'?x.local_date.slice(0,7):'all';(g[k]??=[]).push(x)}return g}function groupLabel(k,p){if(p==='daily')return{a:fd(k),b:dn(k)};if(p==='weekly')return{a:`Week of ${fd(k,{day:'numeric',month:'short',year:'numeric'})}`,b:'7-day period'};if(p==='monthly'){const d=new Date(k+'-01T12:00:00');return{a:d.toLocaleDateString('en-PH',{month:'long',year:'numeric'}),b:'Monthly total'}}return{a:'All History',b:`${ledgerRows().length} transactions`}}
+function weekKey(k){const d=fromKey(k),n=(d.getDay()+6)%7;d.setDate(d.getDate()-n);return dayKey(d)}function groupFor(p){const g={};for(const x of ledgerRows()){const day=expenseDay(x),k=p==='daily'?day:p==='weekly'?weekKey(day):p==='monthly'?day.slice(0,7):'all';(g[k]??=[]).push(x)}return g}function groupLabel(k,p){if(p==='daily')return{a:fd(k),b:dn(k)};if(p==='weekly')return{a:`Week of ${fd(k,{day:'numeric',month:'short',year:'numeric'})}`,b:'7-day period'};if(p==='monthly'){const d=new Date(k+'-01T12:00:00');return{a:d.toLocaleDateString('en-PH',{month:'long',year:'numeric'}),b:'Monthly total'}}return{a:'All History',b:`${ledgerRows().length} transactions`}}
 function reports(){$('allActions').hidden=period!=='all';const g=groupFor(period),keys=Object.keys(g).sort().reverse();if(!selected||!g[selected])selected=keys[0]||null;$('reports').innerHTML=keys.length?keys.map(k=>{const l=groupLabel(k,period),total=sum(g[k]);return`<button class="reportrow ${k===selected?'sel':''}" data-r="${k}"><div><b>${esc(l.a)}</b><br><span>${esc(l.b)}</span></div><div class="rt"><b>₱${money(total)}</b><br><span>${formatUsd(total,'≈ ')}</span></div></button>`}).join(''):'<div class="empty"><b>No reports yet</b></div>';renderDetail(g)}
-function renderDetail(g=groupFor(period)){const list=selected&&g[selected]?[...g[selected]].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)):[];if(!list.length){$('detail').innerHTML='<div class="empty">Select a report.</div>';return}const l=groupLabel(selected,period);$('detail').innerHTML=`<h3>${esc(l.a)}</h3><div class="smallusd">${list.length} transactions • Total ₱${money(sum(list))} • ${formatUsd(sum(list),'≈ ')}</div><div style="margin-top:10px">${list.map(x=>`<div class="detailentry"><span>${period==='daily'?'':fd(x.local_date,{day:'numeric',month:'short',year:'numeric'})+' · '}${tm(x.created_at)}</span><span>${esc(x.description)}</span><b>₱${money(x.amount)}</b></div>`).join('')}</div><div class="reportbuttons"><button id="shareReport" class="share">↗ SHARE REPORT (TEXT)</button><button id="downloadReport" class="download">⇩</button></div>`;$('shareReport').onclick=shareReport;$('downloadReport').onclick=downloadReport}
+function renderDetail(g=groupFor(period)){const list=selected&&g[selected]?[...g[selected]].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)):[];if(!list.length){$('detail').innerHTML='<div class="empty">Select a report.</div>';return}const l=groupLabel(selected,period);$('detail').innerHTML=`<h3>${esc(l.a)}</h3><div class="smallusd">${list.length} transactions • Total ₱${money(sum(list))} • ${formatUsd(sum(list),'≈ ')}</div><div style="margin-top:10px">${list.map(x=>`<div class="detailentry"><span>${period==='daily'?'':fd(expenseDay(x),{day:'numeric',month:'short',year:'numeric'})+' · '}${tm(x.created_at)}</span><span>${esc(x.description)}</span><b>₱${money(x.amount)}</b></div>`).join('')}</div><div class="reportbuttons"><button id="shareReport" class="share">↗ SHARE REPORT (TEXT)</button><button id="downloadReport" class="download">⇩</button></div>`;$('shareReport').onclick=shareReport;$('downloadReport').onclick=downloadReport}
 function reportText(){
  const g=groupFor(period);
  const list=selected&&g[selected]?[...g[selected]]:[];
  if(!list.length)return'';
  const label=groupLabel(selected,period);
  const days={};
- for(const item of list)(days[item.local_date]??=[]).push(item);
+ for(const item of list)(days[expenseDay(item)]??=[]).push(item);
  const dayKeys=Object.keys(days).sort().reverse();
  const sections=dayKeys.map(k=>{
   const entries=days[k].slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
@@ -624,7 +699,7 @@ async function addExpense(e){
  const now=new Date(),item={amount,description,created_at:now.toISOString(),local_date:dayKey(now),client_id:crypto.randomUUID(),attempted:false};
  $('addBtn').disabled=true;
  try{
-  await withLedger(()=>{pending.push(item);write(PENDING,pending)});
+  write(DRAFT+item.client_id,item);
   if(draftRevision===submittedRevision){
    $('form').reset();
    if($('form').contains(document.activeElement))document.activeElement.blur();
@@ -632,15 +707,16 @@ async function addExpense(e){
   renderAll();
   setStatus('','Saved on this device • pending sync');toast('₱'+money(amount)+' added',false);
   if(authKey()&&!cloudKeyInvalid)void syncAll();
- }catch{reloadLedger();toast('Could not save on this device. Keep the form and retry.',false)}
+ }catch{toast('Could not save on this device. Keep the form and retry.',false)}
  finally{$('addBtn').disabled=false}
 }
 async function deleteAllExpenses(){
  if(isDeletingAll||period!=='all')return;
+ const queued=queuedRows();
  if(!authKey()){
-  if(tx.length||!pending.length||pending.some(x=>x.attempted!==false)){toast('Connect to the cloud to delete all expenses',false);return}
-  const confirmedIds=new Set(pending.map(item=>item.client_id));
-  if(!confirm('Permanently delete all '+pending.length+' expenses saved only on this device?'))return;
+  if(tx.length||!queued.length||queued.some(x=>x.attempted!==false)){toast('Connect to the cloud to delete all expenses',false);return}
+  const confirmedIds=new Set(queued.map(item=>item.client_id));
+  if(!confirm('Permanently delete all '+queued.length+' expenses saved only on this device?'))return;
   isDeletingAll=true;
   try{
    await withLedger(()=>{
@@ -652,7 +728,7 @@ async function deleteAllExpenses(){
   finally{isDeletingAll=false}
   return;
  }
- const count=tx.length+pending.length;
+ const count=ledgerRows().length;
  if(!confirm(`Permanently delete ALL expenses from the cloud${count?` (including ${count} records shown or pending on this device)`:''}?\n\nThis action cannot be undone.`))return;
  isDeletingAll=true;$('deleteAll').disabled=true;
  try{
@@ -672,20 +748,22 @@ async function del(id){
  const row=findRow(id);
  if(!row||isDeletingAll||!confirm('Delete ₱'+money(row.amount)+' — '+row.description+'?'))return;
  try{
-  await withLedger(async()=>{
-   const item=row.client_id?pending.find(x=>x.client_id===row.client_id):null;
+  await withLedger(()=>{
+   const item=pending.find(x=>x.client_id===row.client_id||x.confirmedId===row.id);
    if(item){
     if(item.cancelled)throw Object.assign(new Error('Missing expense'),{code:404});
     if(item.amount!==row.amount||item.description!==row.description)throw Object.assign(new Error('Changed expense'),{code:409});
     // Legacy pending entries may already have reached the server.
     if(item.attempted===false)pending=pending.filter(x=>x!==item);
-    else item.cancelled=true;
+    else{item.cancelled=true;delete item.syncError}
    }else{
-    const saved=tx.find(x=>x.id===Number(id)||(row.client_id&&row.client_id===x.client_id));
+    const saved=tx.find(x=>x.id===Number(id)||x.id===row.confirmedId||(row.client_id&&row.client_id===x.client_id));
     if(!saved)throw Object.assign(new Error('Missing expense'),{code:404});
-    await api('DELETE',{expected:{amount:row.amount,description:row.description}},'?id='+saved.id);tx=tx.filter(x=>x.id!==saved.id);
+    if(!sameValues(saved,row))throw Object.assign(new Error('Changed expense'),{code:409});
+    const change=queueCloudChange(saved);
+    change.cancelled=true;
    }
-   save();deleted=row;
+   write(PENDING,pending);deleted=row;
   });
   renderAll();toast('Expense deleted',true);
   if(authKey()&&pending.some(x=>x.cancelled))void syncAll();
@@ -699,8 +777,8 @@ async function undoDelete(){
  deleted=null;$('undo').disabled=true;
  try{
   await withLedger(()=>{
-   const item=pending.find(x=>x.client_id===row.client_id);
-   if(item)item.cancelled=false;
+   const item=pending.find(x=>x.client_id===row.client_id||x.confirmedId===row.id);
+   if(item){item.cancelled=false;delete item.syncError}
    else pending.push({amount:row.amount,description:row.description,created_at:row.created_at,local_date:row.local_date,client_id:row.client_id||crypto.randomUUID(),attempted:false,edited:true});
    write(PENDING,pending);
   });
@@ -711,7 +789,7 @@ async function undoDelete(){
 function edit(id){
  if(isDeletingAll||isSavingEdit)return;
  const x=findRow(id);if(!x)return;
- editExpenseId=id;editOriginal={amount:x.amount,description:x.description};
+ editExpenseId=id;editServerId=x.confirmedId||(x.pending?null:x.id);editOriginal={amount:x.amount,description:x.description};
  $('editAmount').value=String(x.amount);
  $('editDescription').value=x.description;
  $('editError').textContent='';
@@ -734,8 +812,8 @@ async function saveEditedExpense(e){
  isSavingEdit=true;$('editSave').disabled=true;$('editCancel').disabled=true;$('editError').textContent='';
  $('editAmount').readOnly=true;$('editDescription').readOnly=true;
  try{
-  await withLedger(async()=>{
-   const item=pending.find(x=>'p-'+x.client_id===id);
+  await withLedger(()=>{
+   let item=pending.find(x=>'p-'+x.client_id===id||(x.confirmedId&&x.confirmedId===editServerId));
    if(item?.cancelled)throw Object.assign(new Error('Missing expense'),{code:404});
    if(item){
     if((item.amount!==editOriginal.amount||item.description!==editOriginal.description)&&
@@ -743,19 +821,22 @@ async function saveEditedExpense(e){
      throw Object.assign(new Error('Expense changed'),{code:409,current:item});
     }
     if(!Object.hasOwn(item,'base')&&item.attempted!==false)item.base=item.edited?null:valuesOf(item);
-    item.amount=amount;item.description=description;item.edited=true;
    }
    else{
-    const saved=tx.find(x=>String(x.id)===String(id)||'p-'+x.client_id===id);
+    const saved=tx.find(x=>x.id===editServerId||String(x.id)===String(id)||'p-'+x.client_id===id);
     if(!saved)throw Object.assign(new Error('Missing expense'),{code:404});
-    const d=await api('PATCH',{id:saved.id,amount,description,expected:editOriginal});remember(normalized([d.expense])[0]);
+    if(!sameValues(saved,editOriginal)&&!sameValues(saved,{amount,description})){
+     throw Object.assign(new Error('Expense changed'),{code:409,current:saved});
+    }
+    item=queueCloudChange(saved);
    }
-   save();
+   item.amount=amount;item.description=description;item.edited=true;delete item.syncError;
+   write(PENDING,pending);
   });
   renderAll();
   $('editModal').classList.remove('on');editExpenseId=null;
   toast('Expense updated',false);
-  if(authKey()&&pending.some(item=>!item.conflict))void syncAll();
+  if(authKey()&&pending.some(item=>!needsReview(item)))void syncAll();
  }catch(err){
   if(err.code===409&&err.current){
    editOriginal={amount:Number(err.current.amount),description:err.current.description};
@@ -787,12 +868,13 @@ async function refreshMarket(){
  try{
   const data=await fetchQuote(MARKET_URL),meta=data?.usd_meta;
   const quote={sell100:data?.kifah?.sell,publishedAt:meta?.published_at,stale:meta?.stale===true};
-  if(meta?.source!=='IQWealth'||meta.unit!=='IQD per 100 USD'||!validMarket(quote)||
+  const trusted=meta?.source==='IQWealth'||meta?.source_url===MARKET_UPSTREAM;
+  if(!trusted||meta.unit!=='IQD per 100 USD'||!validMarket(quote)||
      (market&&Date.parse(quote.publishedAt)<Date.parse(market.publishedAt)))throw new Error('Invalid quote');
   const changed=market?.sell100!==quote.sell100;
   market=quote;cacheQuote(IQD_KEY,quote);
   if(changed)today();
- }catch{return}
+ }catch{if(market)market={...market,stale:true}}
  previewAmount();
 }
 async function refreshUsd(){
@@ -826,8 +908,8 @@ function downloadFile(content,filename,mime){
  setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 function exportJsonBackup(){
- const conflicts=pending.filter(item=>item.conflict).map(item=>({
-  client_id:item.client_id,action:item.cancelled?'delete':'edit',local:valuesOf(item),cloud:item.conflict.current,
+ const conflicts=pending.filter(needsReview).map(item=>({
+  client_id:item.client_id,action:item.cancelled?'delete':'edit',local:valuesOf(item),cloud:item.conflict?.current??null,...(item.syncError?{error:item.syncError}:{}),
   created_at:item.created_at,local_date:item.local_date
  }));
  downloadFile(JSON.stringify({exported_at:new Date().toISOString(),expenses:ledgerRows(),...(conflicts.length?{sync_conflicts:conflicts}:{})},null,2),`MX-Spend-Backup-${dayKey()}.json`,'application/json;charset=utf-8');
@@ -836,7 +918,7 @@ function exportStyledReport(){
  const items=ledgerRows();
  if(!items.length){toast('No expenses to export',false);return}
  const grouped={};
- for(const x of items)(grouped[x.local_date]??=[]).push(x);
+ for(const x of items)(grouped[expenseDay(x)]??=[]).push(x);
  const keys=Object.keys(grouped).sort().reverse();
  const sections=keys.map(k=>{
   const entries=grouped[k].slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
@@ -894,6 +976,7 @@ document.addEventListener('focusout',e=>{
 $('amount').addEventListener('input',previewAmount);
 window.addEventListener('storage',event=>{
  if(event.storageArea!==localStorage)return;
+ if(event.key?.startsWith(DRAFT)){renderAll();return}
  if(event.key===KEY){void syncWithNewKey(event.newValue||'');return}
  if(event.key===CACHE||event.key===PENDING){
   void withLedger(renderAll).catch(()=>setStatus('bad','Could not read saved expenses'));
@@ -910,7 +993,7 @@ function checkDay(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()});
 checkDay();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');renderAll();refreshQuotes(true);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});renderAll();refreshQuotes(true);
 setInterval(()=>refreshQuotes(),MINUTE);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshQuotes()});
 window.addEventListener('online',()=>refreshQuotes(true));
