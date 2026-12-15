@@ -1,5 +1,5 @@
-const CACHE='mx-spend-v28-quick-entry';
-const APP=['./','./index.html','./manifest.webmanifest','./mxpeso-icon-192.png','./mxpeso-icon-192.png?v=20261019'];
+const CACHE='mx-spend-v29-peso-icon';
+const APP=["./","./index.html","./manifest.webmanifest?v=20261215-peso","./favicon.ico?v=20261215-peso","./icon.svg?v=20261215-peso","./mxpeso-apple-touch.png?v=20261215-peso","./mxpeso-icon-192.png?v=20261215-peso","./mxpeso-icon-512.png?v=20261215-peso"];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(APP)).then(()=>self.skipWaiting()));
 });
