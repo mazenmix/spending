@@ -242,22 +242,51 @@ body.keyboard-active .app{bottom:env(safe-area-inset-bottom,0px);padding-bottom:
   }
   #amountIqdPreview {color:var(--orange)}
   .amount-label-row .usd-quote {text-align:right;color:var(--green)}
+
+/* Quick entry stays above totals and reports. */
+#todayView .quick-expense{display:grid;gap:8px;padding:12px;margin:0 0 10px}
+.quick-expense .entry-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.quick-expense .field{min-width:0;margin:0;box-sizing:border-box}
+.quick-expense .entry-row .field{min-height:58px}
+.quick-expense #amount{font-size:clamp(25px,6vw,34px);line-height:1.1}
+.quick-expense #desc{min-height:40px;padding-block:8px}
+.quick-expense #addBtn{min-width:82px;width:auto;height:auto;min-height:58px;margin:0;padding:0 16px;white-space:nowrap}
+.quick-expense #addBtn:disabled{opacity:.55;cursor:default}
+#todayView .today-summary{margin:0 0 10px;padding:0}
+.today-summary>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:8px;min-height:48px;padding:8px 12px;list-style:none;cursor:pointer}
+.today-summary>summary::-webkit-details-marker{display:none}
+.today-summary>summary:focus-visible{outline:2px solid #66c9ff;outline-offset:-2px}
+.summary-date{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.summary-date span{font-size:11px;color:#a0b8ce}
+.summary-total{color:#e9f6ff;font-size:clamp(15px,4.8vw,21px);overflow-wrap:anywhere}
+.today-summary summary svg{width:16px;height:16px;color:#9fb7cc}
+.today-summary[open] summary svg{transform:rotate(180deg)}
+.summary-details{display:grid;gap:8px;padding:0 12px 12px}
+#todayView .today-summary .rate{display:block!important;margin:0}
+.summary-details .total-fx{margin:0}
+.summary-stats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px;color:#a0b8ce}
+#todayView .summary-details .sync-pill{justify-self:start;margin:0}
 </style>
 </head>
 <body>
 <main class="app">
 <section id="todayView" class="view on">
-<div class="date date-modern"><div class="date-main"><div class="date-icon" aria-hidden="true">▣</div><div class="date-title"><strong>Today</strong><span id="dateText"></span></div></div><div id="dayText" class="pill"></div><div class="sync sync-pill" role="status" aria-live="polite"><i id="syncDot" class="dot"></i><span id="syncText">Starting…</span></div></div>
-<div class="card"><div class="ey">Total Spent Today</div><div class="total"><small>₱</small><span id="total">0</span></div><div class="total-fx" dir="ltr"><output id="totalIqd" aria-label="Today’s total in Iraqi dinars">0</output><output id="usd" aria-label="Today’s total in US dollars">0.00</output></div><div id="rate" class="rate">Loading exchange rate…</div><div class="stats"><div class="stat"><span>Transactions</span><b id="count">0</b></div><div class="stat"><span>Remaining budget</span><b id="remain">Not set</b></div></div></div>
-<form id="form" class="card">
-<div class="amount-label-row" dir="ltr">
-  <div><output id="amountIqdPreview" for="amount" aria-label="Iraqi dinar equivalent">0</output><div id="iqdRateStatus" class="smallusd" hidden>Last saved IQD rate</div></div>
-  <div class="usd-quote"><output id="amountUsdPreview" for="amount" aria-label="US dollar equivalent">0.00</output></div>
-</div>
-<div class="field"><i>₱</i><input id="amount" aria-label="Amount in Philippine pesos" inputmode="decimal" autocomplete="off" placeholder="0"></div>
-<div class="field text"><input id="desc" aria-label="Expense description" maxlength="120" autocomplete="off" placeholder=""></div>
-<button id="addBtn" class="add" type="submit">＋ ADD EXPENSE</button>
+<form id="form" class="card quick-expense">
+  <div class="entry-row">
+    <label class="field" for="amount"><i aria-hidden="true">₱</i><input id="amount" name="amount" aria-label="Amount in Philippine pesos" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0"></label>
+    <button id="addBtn" class="add" type="submit" disabled>Save</button>
+  </div>
+  <div class="field text"><input id="desc" name="description" aria-label="Expense description (optional)" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="Description (optional)"></div>
 </form>
+<details class="card today-summary">
+  <summary><span class="summary-date"><strong>Today</strong><span id="dateText"></span></span><strong class="summary-total">₱<span id="total">0</span></strong><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+  <div class="summary-details">
+    <div class="total-fx" dir="ltr"><output id="totalIqd" aria-label="Today’s total in Iraqi dinars">0</output><output id="usd" aria-label="Today’s total in US dollars">0.00</output></div>
+    <div id="rate" class="rate"></div>
+    <div class="summary-stats"><span><b id="count">0</b> transactions</span><span>Budget left <b id="remain">Not set</b></span></div>
+    <div class="sync sync-pill" role="status" aria-live="polite"><i id="syncDot" class="dot"></i><span id="syncText">Starting…</span></div>
+  </div>
+</details>
 <div class="head"><h2>Today’s Expenses</h2><span id="items">0 items</span></div><div id="todayList" class="list"></div>
 </section>
 <section id="reportsView" class="view"><div id="periods" class="tabs"><button class="on" data-p="daily">Daily</button><button data-p="weekly">Weekly</button><button data-p="monthly">Monthly</button><button data-p="all">All</button></div><div id="allActions" class="bulk-actions" hidden><button id="deleteAll" class="delete-all" type="button">Delete All</button></div><div id="reports" class="list"></div><div id="detail" class="card detail" style="margin-top:12px"></div></section>
@@ -347,18 +376,6 @@ function iqdFromUsd(usd){
 function expenseEquivalents(pesos){
  const usd=usdAmount(pesos);
  return `<div class="expense-fx" dir="ltr"><output class="expense-iqd" aria-label="Iraqi dinar equivalent">${iqdFromUsd(usd)}</output><output class="expense-usd" aria-label="US dollar equivalent">${usd===null?'—':dol(usd)}</output></div>`;
-}
-function previewAmount(){
- const raw=$('amount').value.trim(),parsed=raw?parseAmount(raw):0;
- const usd=usdAmount(parsed);
- const usdKnown=validSavedUsd(rc);
- const usdOut=$('amountUsdPreview'),iqdOut=$('amountIqdPreview');
- usdOut.textContent=usd===null?'—':dol(usd);
- iqdOut.textContent=iqdFromUsd(usd);
- const stale=marketIsStale();
- iqdOut.title=market?'MX Dollar · Kifah sell · '+iqdFormat.format(market.sell100)+' IQD / 100 USD · '+baghdadTime.format(new Date(market.publishedAt))+' Baghdad'+(stale?' · Last saved rate':''):'IQD rate unavailable';
- $('iqdRateStatus').hidden=!stale;
- usdOut.title=usdKnown?'1 PHP ≈ '+rate+' USD'+(rc.date?' · '+rc.date:''):'USD rate unavailable';
 }
 function authKey(){return localStorage.getItem(KEY)||''}function save(){write(CACHE,tx);write(PENDING,pending)}
 function reloadLedger(){
@@ -640,7 +657,7 @@ function expenseDay(row){
  return Number.isFinite(date.getTime())?dayKey(date):row.local_date;
 }
 function todayCombined(){const today=dayKey();return ledgerRows().filter(x=>expenseDay(x)===today).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))}
-function today(){const k=dayKey(),list=todayCombined(),total=sum(list),b=Number(settings.budget)||0;$('dateText').textContent=fd(k);$('dayText').textContent=dn(k);$('total').textContent=money(total);const usd=usdAmount(total);$('totalIqd').textContent=iqdFromUsd(usd);$('usd').textContent=usd===null?'—':dol(usd);$('count').textContent=list.length;$('items').textContent=`${list.length} ${list.length===1?'item':'items'}`;$('remain').textContent=b?`₱${money(Math.max(0,b-total))}`:'Not set';$('todayList').innerHTML=list.length?list.map(x=>`<div class="row"><div class="bubble">₱</div><div><div class="desc">${esc(x.description)}</div><div class="time">${tm(x.created_at)} ${x.pending?'<span class="pending">• pending sync</span>':''}</div></div><div class="amt">₱${money(x.amount)}${expenseEquivalents(x.amount)}</div><div class="actions"><button type="button" class="action-btn edit-btn" data-edit="${esc(x.id)}" aria-label="Edit expense" title="Edit expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4L16.5 3.5Z"/></svg></button><button type="button" class="action-btn delete-btn" data-del="${esc(x.id)}" aria-label="Delete expense" title="Delete expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M5 6l1 14h12l1-14"/><path d="M10 10v6"/><path d="M14 10v6"/></svg></button></div></div>`).join(''):'<div class="empty"><b>No expenses yet</b></div>'}
+function today(){const k=dayKey(),list=todayCombined(),total=sum(list),b=Number(settings.budget)||0;$('dateText').textContent=fd(k,{day:'numeric',month:'short'});$('total').textContent=money(total);const usd=usdAmount(total);$('totalIqd').textContent=iqdFromUsd(usd);$('usd').textContent=usd===null?'—':dol(usd);$('count').textContent=list.length;$('items').textContent=`${list.length} ${list.length===1?'item':'items'}`;$('remain').textContent=b?`₱${money(Math.max(0,b-total))}`:'Not set';$('todayList').innerHTML=list.length?list.map(x=>`<div class="row"><div class="bubble">₱</div><div><div class="desc">${esc(x.description)}</div><div class="time">${tm(x.created_at)} ${x.pending?'<span class="pending">• pending sync</span>':''}</div></div><div class="amt">₱${money(x.amount)}${expenseEquivalents(x.amount)}</div><div class="actions"><button type="button" class="action-btn edit-btn" data-edit="${esc(x.id)}" aria-label="Edit expense" title="Edit expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4L16.5 3.5Z"/></svg></button><button type="button" class="action-btn delete-btn" data-del="${esc(x.id)}" aria-label="Delete expense" title="Delete expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M5 6l1 14h12l1-14"/><path d="M10 10v6"/><path d="M14 10v6"/></svg></button></div></div>`).join(''):'<div class="empty"><b>No expenses yet</b></div>'}
 function weekKey(k){const d=fromKey(k),n=(d.getDay()+6)%7;d.setDate(d.getDate()-n);return dayKey(d)}function groupFor(p){const g={};for(const x of ledgerRows()){const day=expenseDay(x),k=p==='daily'?day:p==='weekly'?weekKey(day):p==='monthly'?day.slice(0,7):'all';(g[k]??=[]).push(x)}return g}function groupLabel(k,p){if(p==='daily')return{a:fd(k),b:dn(k)};if(p==='weekly')return{a:`Week of ${fd(k,{day:'numeric',month:'short',year:'numeric'})}`,b:'7-day period'};if(p==='monthly'){const d=new Date(k+'-01T12:00:00');return{a:d.toLocaleDateString('en-PH',{month:'long',year:'numeric'}),b:'Monthly total'}}return{a:'All History',b:`${ledgerRows().length} transactions`}}
 function reports(){$('allActions').hidden=period!=='all';const g=groupFor(period),keys=Object.keys(g).sort().reverse();if(!selected||!g[selected])selected=keys[0]||null;$('reports').innerHTML=keys.length?keys.map(k=>{const l=groupLabel(k,period),total=sum(g[k]);return`<button class="reportrow ${k===selected?'sel':''}" data-r="${k}"><div><b>${esc(l.a)}</b><br><span>${esc(l.b)}</span></div><div class="rt"><b>₱${money(total)}</b><br><span>${formatUsd(total,'≈ ')}</span></div></button>`}).join(''):'<div class="empty"><b>No reports yet</b></div>';renderDetail(g)}
 function renderDetail(g=groupFor(period)){const list=selected&&g[selected]?[...g[selected]].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)):[];if(!list.length){$('detail').innerHTML='<div class="empty">Select a report.</div>';return}const l=groupLabel(selected,period);$('detail').innerHTML=`<h3>${esc(l.a)}</h3><div class="smallusd">${list.length} transactions • Total ₱${money(sum(list))} • ${formatUsd(sum(list),'≈ ')}</div><div style="margin-top:10px">${list.map(x=>`<div class="detailentry"><span>${period==='daily'?'':fd(expenseDay(x),{day:'numeric',month:'short',year:'numeric'})+' · '}${tm(x.created_at)}</span><span>${esc(x.description)}</span><b>₱${money(x.amount)}</b></div>`).join('')}</div><div class="reportbuttons"><button id="shareReport" class="share">↗ SHARE REPORT (TEXT)</button><button id="downloadReport" class="download">⇩</button></div>`;$('shareReport').onclick=shareReport;$('downloadReport').onclick=downloadReport}
@@ -687,14 +704,13 @@ async function shareReport(){
 function downloadReport(){
  const text=reportText();if(text)downloadFile(text,'MX-Spend-'+(selected||'report')+'.txt','text/plain;charset=utf-8');
 }
-function renderAll(){renderReview();previewAmount();today();if($('reportsView').classList.contains('on'))reports();$('rate').textContent=rate===null?'USD rate unavailable':`1 PHP ≈ $${rate.toFixed(5)} • ${Date.now()-Number(rc.at||0)<36e5?'live/cached rate':'cached rate'}`;}
+function renderAll(){renderReview();today();if($('reportsView').classList.contains('on'))reports();$('rate').textContent=rate===null?'USD rate unavailable':`1 PHP ≈ $${rate.toFixed(5)} • ${Date.now()-Number(rc.at||0)<36e5?'live/cached rate':'cached rate'}`;}
 let draftRevision=0;
 $('form').addEventListener('input',()=>{draftRevision++});
 async function addExpense(e){
  e.preventDefault();if(isDeletingAll||$('addBtn').disabled)return;
- const amount=parseAmount($('amount').value),description=$('desc').value.trim();
+ const amount=parseAmount($('amount').value),description=$('desc').value.trim()||'Expense';
  if(!(amount>0)){toast('Enter a valid peso amount (up to 2 decimals)',false);$('amount').focus();return}
- if(!description){toast('Write what you spent it on',false);$('desc').focus();return}
  const submittedRevision=draftRevision;
  const now=new Date(),item={amount,description,created_at:now.toISOString(),local_date:dayKey(now),client_id:crypto.randomUUID(),attempted:false};
  $('addBtn').disabled=true;
@@ -705,10 +721,10 @@ async function addExpense(e){
    if($('form').contains(document.activeElement))document.activeElement.blur();
   }
   renderAll();
-  setStatus('','Saved on this device • pending sync');toast('₱'+money(amount)+' added',false);
+  setStatus('','Saved on this device • pending sync');toast('₱'+money(amount)+' added',()=>undoAddition(item.client_id));
   if(authKey()&&!cloudKeyInvalid)void syncAll();
  }catch{toast('Could not save on this device. Keep the form and retry.',false)}
- finally{$('addBtn').disabled=false}
+ finally{refreshSaveButton()}
 }
 async function deleteAllExpenses(){
  if(isDeletingAll||period!=='all')return;
@@ -744,11 +760,8 @@ async function deleteAllExpenses(){
  }
 }
 function findRow(id){return ledgerRows().find(row=>String(row.id)===String(id))}
-async function del(id){
- const row=findRow(id);
- if(!row||isDeletingAll||!confirm('Delete ₱'+money(row.amount)+' — '+row.description+'?'))return;
- try{
-  await withLedger(()=>{
+function removeExpense(row){
+ return withLedger(()=>{
    const item=pending.find(x=>x.client_id===row.client_id||x.confirmedId===row.id);
    if(item){
     if(item.cancelled)throw Object.assign(new Error('Missing expense'),{code:404});
@@ -757,20 +770,43 @@ async function del(id){
     if(item.attempted===false)pending=pending.filter(x=>x!==item);
     else{item.cancelled=true;delete item.syncError}
    }else{
-    const saved=tx.find(x=>x.id===Number(id)||x.id===row.confirmedId||(row.client_id&&row.client_id===x.client_id));
+    const saved=tx.find(x=>x.id===Number(row.id)||x.id===row.confirmedId||(row.client_id&&row.client_id===x.client_id));
     if(!saved)throw Object.assign(new Error('Missing expense'),{code:404});
     if(!sameValues(saved,row))throw Object.assign(new Error('Changed expense'),{code:409});
     const change=queueCloudChange(saved);
     change.cancelled=true;
    }
-   write(PENDING,pending);deleted=row;
-  });
+   write(PENDING,pending);
+ });
+}
+async function del(id){
+ const row=findRow(id);
+ if(!row||isDeletingAll||!confirm('Delete ₱'+money(row.amount)+' — '+row.description+'?'))return;
+ try{
+  await removeExpense(row);
+  deleted=row;
   renderAll();toast('Expense deleted',true);
   if(authKey()&&pending.some(x=>x.cancelled))void syncAll();
  }catch(err){
   if((err.code===404||err.code===409)&&authKey())void syncAll();
   toast(err.code===409?'Expense changed elsewhere. Review before deleting.':err.code===404?'Expense already removed':'Could not delete expense',false);
  }
+}
+async function undoAddition(clientId){
+ if(isDeletingAll||$('undo').disabled)return;
+ const row=ledgerRows().find(item=>item.client_id===clientId);
+ if(!row){hideToast();return;}
+ $('undo').disabled=true;
+ try{
+  await removeExpense(row);
+  renderAll();toast('Expense removed',false);
+  if(authKey()&&pending.some(item=>item.cancelled))void syncAll();
+ }catch(error){
+  renderAll();
+  if(error.code===404)toast('Expense already removed',false);
+  else if(error.code===409)toast('Expense changed elsewhere',false);
+  else toast('Could not undo — retry',()=>undoAddition(clientId));
+ }finally{$('undo').disabled=false;}
 }
 async function undoDelete(){
  const row=deleted;if(!row||isDeletingAll)return;
@@ -852,7 +888,15 @@ async function saveEditedExpense(e){
   $('editAmount').readOnly=false;$('editDescription').readOnly=false;
  }
 }
-function toast(text,canUndo){clearTimeout(toastTimer);$('toastText').textContent=text;$('undo').style.display=canUndo?'block':'none';$('toast').classList.add('on');toastTimer=setTimeout(hideToast,4500)}function hideToast(){$('toast').classList.remove('on')}
+function toast(text,undo){
+ clearTimeout(toastTimer);
+ $('toastText').textContent=text;
+ $('undo').onclick=typeof undo==='function'?undo:undo?undoDelete:null;
+ $('undo').style.display=undo?'block':'none';
+ $('toast').classList.add('on');
+ toastTimer=setTimeout(hideToast,undo?6500:4500);
+}
+function hideToast(){$('toast').classList.remove('on');$('undo').onclick=null;}
 async function fetchQuote(url){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  try{
@@ -973,7 +1017,11 @@ document.addEventListener('focusout',e=>{
     });
   }
 });
-$('amount').addEventListener('input',previewAmount);
+function refreshSaveButton(){
+ $('addBtn').disabled=!$('amount').value.trim();
+}
+$('amount').addEventListener('input',refreshSaveButton);
+window.addEventListener('pageshow',refreshSaveButton);
 window.addEventListener('storage',event=>{
  if(event.storageArea!==localStorage)return;
  if(event.key?.startsWith(DRAFT)){renderAll();return}
@@ -982,7 +1030,7 @@ window.addEventListener('storage',event=>{
   void withLedger(renderAll).catch(()=>setStatus('bad','Could not read saved expenses'));
  }
 });
-$('form').addEventListener('submit',addExpense);$('editForm').addEventListener('submit',saveEditedExpense);$('editCancel').onclick=closeEdit;$('editModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEdit()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModal').classList.contains('on'))closeEdit()});$('todayList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.del)del(b.dataset.del);if(b.dataset.edit)edit(b.dataset.edit)});$('reports').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;selected=b.dataset.r;reports()});$('periods').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;period=b.dataset.p;selected=null;document.querySelectorAll('#periods button').forEach(x=>x.classList.toggle('on',x===b));reports()});document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('deleteAll').onclick=deleteAllExpenses;$('undo').onclick=undoDelete;$('syncNow').onclick=()=>{if(!authKey()||cloudKeyInvalid)showCloudConnection();else syncAll(true)};$('connectCloudBtn').onclick=connectCloud;$('cloudKeyField').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connectCloud()}});$('exportReport').onclick=exportStyledReport;$('backup').onclick=exportJsonBackup;window.addEventListener('online',()=>syncAll(false));window.addEventListener('focus',()=>{checkDay();if(authKey())syncAll(false)});
+$('form').addEventListener('submit',addExpense);$('editForm').addEventListener('submit',saveEditedExpense);$('editCancel').onclick=closeEdit;$('editModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEdit()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModal').classList.contains('on'))closeEdit()});$('todayList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.del)del(b.dataset.del);if(b.dataset.edit)edit(b.dataset.edit)});$('reports').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;selected=b.dataset.r;reports()});$('periods').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;period=b.dataset.p;selected=null;document.querySelectorAll('#periods button').forEach(x=>x.classList.toggle('on',x===b));reports()});document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('deleteAll').onclick=deleteAllExpenses;$('syncNow').onclick=()=>{if(!authKey()||cloudKeyInvalid)showCloudConnection();else syncAll(true)};$('connectCloudBtn').onclick=connectCloud;$('cloudKeyField').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();connectCloud()}});$('exportReport').onclick=exportStyledReport;$('backup').onclick=exportJsonBackup;window.addEventListener('online',()=>syncAll(false));window.addEventListener('focus',()=>{checkDay();if(authKey())syncAll(false)});
 let midnightTimer;
 function checkDay(){
  clearTimeout(midnightTimer);
